@@ -1,5 +1,5 @@
-// OwnCord chat server — self-hosted, Windows-native.
-// Build: go build -o chatserver.exe -ldflags "-s -w -X main.version=1.0.0" .
+// OwnCord chat server — self-hosted.
+// Build example: go build -o chatserver -ldflags "-s -w -X main.version=1.0.0" .
 package main
 
 import (

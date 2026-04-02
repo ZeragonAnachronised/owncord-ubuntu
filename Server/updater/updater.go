@@ -13,6 +13,7 @@ import (
 	neturl "net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -24,9 +25,15 @@ const (
 	defaultBaseURL  = "https://api.github.com"
 	cacheTTL        = 1 * time.Hour
 	errorCacheTTL   = 5 * time.Minute
-	binaryAsset     = "chatserver.exe"
 	checksumAsset   = "checksums.sha256"
 )
+
+func serverBinaryAssetName() string {
+	if runtime.GOOS == "windows" {
+		return "chatserver.exe"
+	}
+	return "chatserver"
+}
 
 // UpdateInfo holds the result of a version check.
 type UpdateInfo struct {
@@ -188,12 +195,13 @@ func (u *Updater) fetchLatestRelease(ctx context.Context) (UpdateInfo, error) {
 
 	var downloadURL, checksumURL string
 	assets := make([]Asset, 0, len(release.Assets))
+	serverBinaryAsset := serverBinaryAssetName()
 	for _, asset := range release.Assets {
 		assets = append(assets, Asset{
 			Name:        asset.Name,
 			DownloadURL: asset.BrowserDownloadURL,
 		})
-		if strings.EqualFold(asset.Name, binaryAsset) {
+		if strings.EqualFold(asset.Name, serverBinaryAsset) {
 			downloadURL = asset.BrowserDownloadURL
 		} else if strings.EqualFold(asset.Name, checksumAsset) {
 			checksumURL = asset.BrowserDownloadURL

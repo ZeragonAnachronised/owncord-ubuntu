@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"testing"
 
 	"github.com/owncord/server/admin"
@@ -11,7 +12,15 @@ import (
 	"github.com/owncord/server/updater"
 )
 
+func testServerBinaryAssetName() string {
+	if runtime.GOOS == "windows" {
+		return "chatserver.exe"
+	}
+	return "chatserver"
+}
+
 func TestAdminAPI_CheckUpdate_OK(t *testing.T) {
+	serverBinaryAsset := testServerBinaryAssetName()
 	// Mock GitHub API
 	mockGH := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -19,7 +28,7 @@ func TestAdminAPI_CheckUpdate_OK(t *testing.T) {
 			"body":     "New release",
 			"html_url": "https://github.com/J3vb/OwnCord/releases/tag/v2.0.0",
 			"assets": []map[string]any{
-				{"name": "chatserver.exe", "browser_download_url": "https://github.com/J3vb/OwnCord/releases/download/v2.0.0/chatserver.exe"},
+				{"name": serverBinaryAsset, "browser_download_url": "https://github.com/J3vb/OwnCord/releases/download/v2.0.0/" + serverBinaryAsset},
 				{"name": "checksums.sha256", "browser_download_url": "https://github.com/J3vb/OwnCord/releases/download/v2.0.0/checksums.sha256"},
 			},
 		})
@@ -248,6 +257,7 @@ func TestAdminAPI_ApplyUpdate_Unauthenticated(t *testing.T) {
 // We use a mock server that reports an available update with valid-format
 // GitHub URLs, but those URLs point to a server that returns 404.
 func TestAdminAPI_ApplyUpdate_DownloadFails(t *testing.T) {
+	serverBinaryAsset := testServerBinaryAssetName()
 	// The mock server that serves the GitHub release info — it reports an
 	// update is available with GitHub-prefixed asset URLs.
 	// The actual download will fail because the URLs don't point to real files.
@@ -261,8 +271,8 @@ func TestAdminAPI_ApplyUpdate_DownloadFails(t *testing.T) {
 			"html_url": "https://github.com/J3vb/OwnCord/releases/tag/v2.0.0",
 			"assets": []map[string]any{
 				{
-					"name":                 "chatserver.exe",
-					"browser_download_url": "https://github.com/J3vb/OwnCord/releases/download/v2.0.0/chatserver.exe",
+					"name":                 serverBinaryAsset,
+					"browser_download_url": "https://github.com/J3vb/OwnCord/releases/download/v2.0.0/" + serverBinaryAsset,
 				},
 				{
 					"name":                 "checksums.sha256",

@@ -30,12 +30,13 @@ type ghAsset struct {
 }
 
 func newTestRelease(tag, body, htmlURL string, assetDownloadBase string) ghRelease {
+	serverBinaryAsset := serverBinaryAssetName()
 	return ghRelease{
 		TagName: tag,
 		Body:    body,
 		HTMLURL: htmlURL,
 		Assets: []ghAsset{
-			{Name: "chatserver.exe", BrowserDownloadURL: assetDownloadBase + "/chatserver.exe"},
+			{Name: serverBinaryAsset, BrowserDownloadURL: assetDownloadBase + "/" + serverBinaryAsset},
 			{Name: "checksums.sha256", BrowserDownloadURL: assetDownloadBase + "/checksums.sha256"},
 		},
 	}
@@ -196,7 +197,7 @@ func TestCheckForUpdate_APIError(t *testing.T) {
 
 func TestValidateDownloadURL_Valid(t *testing.T) {
 	u := NewUpdater("1.0.0", "", "J3vb", "OwnCord")
-	err := u.ValidateDownloadURL("https://github.com/J3vb/OwnCord/releases/download/v1.0.0/chatserver.exe")
+	err := u.ValidateDownloadURL("https://github.com/J3vb/OwnCord/releases/download/v1.0.0/" + serverBinaryAssetName())
 	if err != nil {
 		t.Errorf("expected valid URL to pass, got error: %v", err)
 	}
@@ -216,7 +217,7 @@ func TestVerifyChecksum_Correct(t *testing.T) {
 	expectedHash := hex.EncodeToString(hash[:])
 
 	tmpDir := t.TempDir()
-	filePath := filepath.Join(tmpDir, "chatserver.exe")
+	filePath := filepath.Join(tmpDir, serverBinaryAssetName())
 	if err := os.WriteFile(filePath, content, 0o644); err != nil {
 		t.Fatalf("writing temp file: %v", err)
 	}
@@ -231,7 +232,7 @@ func TestVerifyChecksum_Incorrect(t *testing.T) {
 	content := []byte("hello world binary content")
 
 	tmpDir := t.TempDir()
-	filePath := filepath.Join(tmpDir, "chatserver.exe")
+	filePath := filepath.Join(tmpDir, serverBinaryAssetName())
 	if err := os.WriteFile(filePath, content, 0o644); err != nil {
 		t.Fatalf("writing temp file: %v", err)
 	}
@@ -244,9 +245,9 @@ func TestVerifyChecksum_Incorrect(t *testing.T) {
 }
 
 func TestParseChecksumFile_FindsFile(t *testing.T) {
-	data := []byte("abc123  readme.txt\ndef456  chatserver.exe\nghi789  other.dll\n")
+	data := []byte("abc123  readme.txt\ndef456  " + serverBinaryAssetName() + "\nghi789  other.dll\n")
 	u := NewUpdater("1.0.0", "", "J3vb", "OwnCord")
-	hash, err := u.ParseChecksumFile(data, "chatserver.exe")
+	hash, err := u.ParseChecksumFile(data, serverBinaryAssetName())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -256,7 +257,7 @@ func TestParseChecksumFile_FindsFile(t *testing.T) {
 }
 
 func TestParseChecksumFile_FileNotFound(t *testing.T) {
-	data := []byte("abc123  readme.txt\ndef456  chatserver.exe\n")
+	data := []byte("abc123  readme.txt\ndef456  " + serverBinaryAssetName() + "\n")
 	u := NewUpdater("1.0.0", "", "J3vb", "OwnCord")
 	_, err := u.ParseChecksumFile(data, "nonexistent.exe")
 	if err == nil {
@@ -382,22 +383,23 @@ func TestDownloadAndVerify_Success(t *testing.T) {
 	checksumHex := hex.EncodeToString(hash[:])
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/download/chatserver.exe", func(w http.ResponseWriter, r *http.Request) {
+	serverBinaryAsset := serverBinaryAssetName()
+	mux.HandleFunc("/download/"+serverBinaryAsset, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(content)
 	})
 	mux.HandleFunc("/download/checksums.sha256", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = fmt.Fprintf(w, "%s  chatserver.exe\n", checksumHex)
+		_, _ = fmt.Fprintf(w, "%s  %s\n", checksumHex, serverBinaryAsset)
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
 	tmpDir := t.TempDir()
-	dest := filepath.Join(tmpDir, "chatserver.exe")
+	dest := filepath.Join(tmpDir, serverBinaryAsset)
 
 	u := NewUpdater("1.0.0", "", "J3vb", "OwnCord")
 	u.baseURL = srv.URL
 
-	downloadURL := "https://github.com/J3vb/OwnCord/releases/download/v1.0.0/chatserver.exe"
+	downloadURL := "https://github.com/J3vb/OwnCord/releases/download/v1.0.0/" + serverBinaryAsset
 	checksumURL := "https://github.com/J3vb/OwnCord/releases/download/v1.0.0/checksums.sha256"
 
 	// Override HTTP client to route GitHub URLs to our test server.
@@ -427,7 +429,7 @@ func TestDownloadAndVerify_InvalidDownloadURL(t *testing.T) {
 
 func TestDownloadAndVerify_InvalidChecksumURL(t *testing.T) {
 	u := NewUpdater("1.0.0", "", "J3vb", "OwnCord")
-	downloadURL := "https://github.com/J3vb/OwnCord/releases/download/v1.0.0/chatserver.exe"
+	downloadURL := "https://github.com/J3vb/OwnCord/releases/download/v1.0.0/" + serverBinaryAssetName()
 	err := u.DownloadAndVerify(context.Background(), downloadURL, "https://evil.com/sum", "/tmp/out")
 	if err == nil {
 		t.Error("DownloadAndVerify should reject invalid checksum URL")
@@ -439,22 +441,23 @@ func TestDownloadAndVerify_ChecksumMismatch(t *testing.T) {
 	wrongChecksum := "0000000000000000000000000000000000000000000000000000000000000000"
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/download/chatserver.exe", func(w http.ResponseWriter, r *http.Request) {
+	serverBinaryAsset := serverBinaryAssetName()
+	mux.HandleFunc("/download/"+serverBinaryAsset, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(content)
 	})
 	mux.HandleFunc("/download/checksums.sha256", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = fmt.Fprintf(w, "%s  chatserver.exe\n", wrongChecksum)
+		_, _ = fmt.Fprintf(w, "%s  %s\n", wrongChecksum, serverBinaryAsset)
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
 	tmpDir := t.TempDir()
-	dest := filepath.Join(tmpDir, "chatserver.exe")
+	dest := filepath.Join(tmpDir, serverBinaryAsset)
 
 	u := NewUpdater("1.0.0", "", "J3vb", "OwnCord")
 	u.httpClient = &http.Client{Transport: &rewriteTransport{srv.URL}}
 
-	downloadURL := "https://github.com/J3vb/OwnCord/releases/download/v1.0.0/chatserver.exe"
+	downloadURL := "https://github.com/J3vb/OwnCord/releases/download/v1.0.0/" + serverBinaryAsset
 	checksumURL := "https://github.com/J3vb/OwnCord/releases/download/v1.0.0/checksums.sha256"
 
 	err := u.DownloadAndVerify(context.Background(), downloadURL, checksumURL, dest)
